@@ -40,9 +40,15 @@
   LangGraph 这俩 API 把这一切都简化了！
 """
 
+import sys
 import uuid
 from typing import TypedDict, Annotated
 from operator import add
+
+# Windows 控制台默认 GBK 编码，emoji 打印会报 UnicodeEncodeError
+# 强制切到 UTF-8，保证 ✈️🔒 等符号能正常输出
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
@@ -127,6 +133,8 @@ graph1.add_edge("finish", END)
 
 app1 = graph1.compile()
 
+app1.get_graph().draw_mermaid_png(output_file_path="demo07_graph.png")
+
 # 运行（带 MemorySaver 才能支持 interrupt/resume 的暂停恢复）
 saver1 = MemorySaver()
 app1 = graph1.compile(checkpointer=saver1)
@@ -139,7 +147,10 @@ result = app1.invoke(
     config=config,
 )
 # 看一下 state 里存了什么（有 __interrupt__ 说明暂停了）
-state = saver1.get_tuple(config).state
+# LangGraph 1.x：用 app.get_state(config) 替代旧的 saver.get_tuple(config).state
+snapshot = app1.get_state(config)
+state = snapshot.values
+print(f"result: {result}")
 print(f"\n  🔒 图已暂停！__interrupt__ 字段: {state.get('__interrupt__')}")
 
 # ---------------------------------------------------------------------
@@ -222,6 +233,8 @@ graph2.add_edge("execute", END)
 
 app2 = graph2.compile(checkpointer=MemorySaver())
 
+app2.get_graph().draw_mermaid_png(output_file_path="demo072_graph.png")
+
 thread_id = f"approval-{uuid.uuid4().hex[:8]}"
 config2 = {"configurable": {"thread_id": thread_id}}
 
@@ -237,10 +250,25 @@ state_tuple = app2.get_state(config2)
 interrupt_info = state_tuple.tasks[0].interrupts[0].value if state_tuple.tasks else None
 print(f"   🔔 (管理员收到通知): {interrupt_info}")
 
-# Step 3: 管理员点击"批准"（实际这是另一个 HTTP 请求）
-print("📋 Step 2: 管理员批准...")
-final = app2.invoke(Command(resume="yes"), config=config2)
-print(f"   🎯 最终结果: {final['messages'][-1].content}")
+# Step 3: 等待管理员在终端手动输入 yes / no 进行审批
+#   真实场景：管理员在审批页面点"批准/拒绝"按钮
+#   这里简化：用终端 input() 代替前端按钮，用户输入什么就 resume 什么
+print("📋 Step 2: 等待管理员在终端输入审批意见...")
+
+if not state_tuple.tasks:
+    print("   ⚠️ 图没有处于暂停状态，无需审批")
+else:
+    while True:
+        user_decision = input("   👉 请输入 yes（批准）/ no（拒绝）: ").strip().lower()
+        if user_decision in ("yes", "no"):
+            break
+        print("   ⚠️ 输入无效，只能输入 yes 或 no，请重新输入")
+
+    # 用户在终端输入的值，原样作为 resume 参数传回图
+    # 解冻后 interrupt() 那一行会返回这个值，继续往下执行
+    print(f"   👤 已收到审批意见: {user_decision}")
+    final = app2.invoke(Command(resume=user_decision), config=config2)
+    print(f"   🎯 最终结果: {final['messages'][-1].content}")
 
 print("\n✅ 全部完成！")
 print("\n💡 Human-in-loop 核心记忆点:")

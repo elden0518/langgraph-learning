@@ -175,6 +175,9 @@ graph.add_edge("tools", "llm")
 # 编译
 agent = graph.compile()
 
+# 可以把图画成 mermaid（注释掉需要安装依赖）
+agent.get_graph().draw_mermaid_png(output_file_path="demo06_graph.png")
+
 print("✅ Agent 图组装完毕！执行流程:")
 print("  START → llm → [有tool_calls?] → tools → llm → ... → [无tool_calls?] → END")
 print()

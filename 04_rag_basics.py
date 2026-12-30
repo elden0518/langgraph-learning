@@ -134,7 +134,7 @@ splitter = RecursiveCharacterTextSplitter(
 
 chunks = splitter.split_documents(company_docs)
 print(f"切分后得到 {len(chunks)} 个 chunk")
-for i, c in enumerate(chunks[:3]):
+for i, c in enumerate(chunks[:5]):
     print(f"  [{i}] {c.page_content[:60]}... (source={c.metadata['source']})")
 print()
 

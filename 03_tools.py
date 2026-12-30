@@ -131,6 +131,7 @@ llm_with_tools = llm.bind_tools(tools)
 
 # 测试 1：一个"明确要调工具"的问题
 response = llm_with_tools.invoke([HumanMessage(content="现在几点了？")])
+print(response)
 print(f"模型返回类型: tool_calls={bool(response.tool_calls)}")
 print(f"tool_calls 内容: {response.tool_calls}")
 print(f"content（通常为空字符串）: '{response.content}'")

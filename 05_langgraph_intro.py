@@ -231,7 +231,7 @@ graph.add_conditional_edges(
 app = graph.compile()
 
 # 可以把图画成 mermaid（注释掉需要安装依赖）
-# app.get_graph().draw_mermaid_png(output_file_path="demo05_graph.png")
+app.get_graph().draw_mermaid_png(output_file_path="demo05_graph.png")
 
 print("✅ StateGraph 组装完成！执行流程:")
 print("  START → collect → classify → [weather | calculate | chat] → finalize → END")
